@@ -1,0 +1,45 @@
+name: Build exes
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: python -m pip install --upgrade pyinstaller psutil PyQt6
+
+      - name: Build CallCapture.exe
+        run: python -m PyInstaller --noconfirm --clean --onefile --noconsole --name CallCapture callcapture.py
+
+      - name: Build CallCaptureGUI.exe
+        run: python -m PyInstaller --noconfirm --clean --onefile --noconsole --uac-admin --name CallCaptureGUI callcapture_gui.py
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CallCapture-exes
+          path: |
+            dist/CallCapture.exe
+            dist/CallCaptureGUI.exe
+
+      - name: Publish to 'latest' release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest dist/CallCapture.exe dist/CallCaptureGUI.exe \
+            --title "Latest build" --notes "Built from ${GITHUB_SHA::7}" --target "$GITHUB_SHA"
