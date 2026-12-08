@@ -1,0 +1,9 @@
+__pycache__/
+build/
+dist/
+package/
+out/
+installers/
+*.spec
+IntuneWinAppUtil.exe
+*.intunewin
