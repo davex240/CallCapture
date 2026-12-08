@@ -280,9 +280,24 @@ def install(pkg_dir):
     log(f"--- Install start (v{VERSION}) ---", INSTALL_LOG)
     try:
         # Npcap (free Npcap cannot install silently - needs the OEM installer)
-        if not npcap_installed() and not _run_installer(
-                pkg_dir, "npcap-*-oem.exe", ["/S", "/winpcap_mode=no", "/loopback_support=no"], "Npcap"):
-            return 1
+        if not npcap_installed():
+            interactive = not os.environ.get("USERNAME", "").endswith("$")   # SYSTEM ends in $
+            free = [p for p in sorted(pkg_dir.glob("npcap-*.exe")) if "oem" not in p.name.lower()]
+            if list(pkg_dir.glob("npcap-*-oem.exe")):
+                if not _run_installer(pkg_dir, "npcap-*-oem.exe",
+                                      ["/S", "/winpcap_mode=no", "/loopback_support=no"], "Npcap"):
+                    return 1
+            elif interactive and free:
+                # Manual install: run the free installer with its normal window
+                log(f"Running {free[0].name} interactively", INSTALL_LOG)
+                subprocess.run([str(free[0])])
+                if not npcap_installed():
+                    log("Npcap was not installed", INSTALL_LOG)
+                    return 1
+            else:
+                log("Npcap not installed and no npcap-*-oem.exe in package"
+                    + ("" if interactive else " (free Npcap can't install as SYSTEM)"), INSTALL_LOG)
+                return 1
         # Wireshark (for dumpcap / tshark / mergecap)
         if not DUMPCAP.exists() and not _run_installer(
                 pkg_dir, "Wireshark-*x64*.exe", ["/S", "/desktopicon=no", "/quicklaunchicon=no"], "Wireshark"):

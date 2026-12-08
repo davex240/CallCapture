@@ -27,6 +27,26 @@ jobs:
       - name: Build CallCaptureGUI.exe
         run: python -m PyInstaller --noconfirm --clean --onefile --noconsole --uac-admin --name CallCaptureGUI callcapture_gui.py
 
+      - name: Assemble full install bundle
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory bundle | Out-Null
+          Copy-Item dist\CallCapture.exe, dist\CallCaptureGUI.exe, install.bat, uninstall.bat, Detect.ps1 bundle
+          Invoke-WebRequest 'https://www.wireshark.org/download/win64/Wireshark-latest-x64.exe' -OutFile bundle\Wireshark-latest-x64.exe
+          @"
+          CallCapture full install
+          ========================
+          1. Add Npcap to this folder:
+               - npcap-x.xx-oem.exe  (OEM - silent, required for Intune), or
+               - npcap-x.xx.exe      (free - manual installs only, shows its own installer window)
+             Npcap's licence doesn't allow it to be bundled here: get it from https://npcap.com
+          2. Manual: run CallCaptureGUI.exe, Package folder = this folder, click Install / Update.
+             Or run install.bat from an elevated command prompt.
+          3. Intune: wrap this folder with IntuneWinAppUtil (-s CallCapture.exe),
+             install = install.bat, uninstall = uninstall.bat, detection = Detect.ps1.
+          "@ | Set-Content bundle\README.txt
+          Compress-Archive bundle\* CallCapture-Full.zip
+
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
@@ -34,6 +54,7 @@ jobs:
           path: |
             dist/CallCapture.exe
             dist/CallCaptureGUI.exe
+            CallCapture-Full.zip
 
       - name: Publish to 'latest' release
         shell: bash
@@ -41,5 +62,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest dist/CallCapture.exe dist/CallCaptureGUI.exe \
+          gh release create latest dist/CallCapture.exe dist/CallCaptureGUI.exe CallCapture-Full.zip \
             --title "Latest build" --notes "Built from ${GITHUB_SHA::7}" --target "$GITHUB_SHA"
